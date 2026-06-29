@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사계절 파스텔 팀 근무표 매니저</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (xlsx) for Excel Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Google Fonts (Noto Sans KR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+        /* 파스텔 계절 테마 정의 */
+        .theme-spring {
+            --bg-main: #FFF5F5;
+            --bg-card: #FFFFFF;
+            --primary: #FFB7B2;
+            --primary-hover: #FFA49E;
+            --secondary: #FFDAC1;
+            --accent: #E2F0CB;
+            --text-main: #4A3E3D;
+            --border-color: #FFE3E2;
+            --calendar-today: #FFECEB;
+        }
+        .theme-summer {
+            --bg-main: #F0F8FF;
+            --bg-card: #FFFFFF;
+            --primary: #A8DADC;
+            --primary-hover: #90C2C4;
+            --secondary: #457B9D;
+            --accent: #F1FAEE;
+            --text-main: #2B3A42;
+            --border-color: #E1F1F2;
+            --calendar-today: #E6F7F8;
+        }
+        .theme-autumn {
+            --bg-main: #FAF5EF;
+            --bg-card: #FFFFFF;
+            --primary: #E0A96D;
+            --primary-hover: #D09355;
+            --secondary: #D3C5E5;
+            --accent: #F1ECE3;
+            --text-main: #4A3B32;
+            --border-color: #F1E5D5;
+            --calendar-today: #FAF0E4;
+        }
+        .theme-winter {
+            --bg-main: #F4F7F6;
+            --bg-card: #FFFFFF;
+            --primary: #B3C5D7;
+            --primary-hover: #9BB2C9;
+            --secondary: #D4DCE9;
+            --accent: #E5E9EC;
+            --text-main: #2D3748;
+            --border-color: #E2E8F0;
+            --calendar-today: #EBF1F5;
+        }
+
+        .custom-theme-bg { background-color: var(--bg-main); }
+        .custom-theme-card { background-color: var(--bg-card); border-color: var(--border-color); }
+        .custom-theme-text { color: var(--text-main); }
+        .custom-theme-primary { background-color: var(--primary); }
+        .custom-theme-primary:hover { background-color: var(--primary-hover); }
+        .custom-theme-secondary { background-color: var(--secondary); }
+        .custom-theme-accent { background-color: var(--accent); }
+        .custom-theme-border { border-color: var(--border-color); }
+
+        /* 애니메이션 효과 */
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="theme-spring custom-theme-bg custom-theme-text min-h-screen p-3 md:p-6 transition-all duration-500">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- 상단 헤더 & 테마 선택 -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-6 p-6 rounded-2xl custom-theme-card shadow-sm border">
+            <div class="flex items-center space-x-4 mb-4 md:mb-0">
+                <!-- 소품 일러스트 데코레이션 (SVG) -->
+                <div id="season-icon" class="w-16 h-16 flex items-center justify-center rounded-full custom-theme-accent text-3xl">
+                    🌸
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2">
+                        <span>사계절 근무 캘린더</span>
+                        <span id="season-text" class="text-sm px-2.5 py-0.5 rounded-full font-semibold custom-theme-accent">따뜻한 봄</span>
+                    </h1>
+                    <p class="text-xs md:text-sm opacity-70 mt-1">수·목 야간 및 주말/공휴일 이중화 근무 자동 매칭 시스템</p>
+                </div>
+            </div>
+
+            <!-- 테마 및 도구 컨트롤 -->
+            <div class="flex flex-wrap gap-2 items-center justify-center">
+                <span class="text-xs font-bold uppercase tracking-wider opacity-60 mr-1">시즌 소품 테마:</span>
+                <button onclick="changeTheme('spring')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-100 hover:bg-pink-200 text-pink-700 transition">🌸 봄</button>
+                <button onclick="changeTheme('summer')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-100 hover:bg-blue-200 text-blue-700 transition">🏖️ 여름</button>
+                <button onclick="changeTheme('autumn')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-700 transition">🍂 가을</button>
+                <button onclick="changeTheme('winter')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">☃️ 겨울</button>
+            </div>
+        </header>
+
+        <!-- 알림 및 메시지 박스 -->
+        <div id="alert-box" class="hidden mb-4 p-4 rounded-xl border flex items-center justify-between bg-white shadow-sm fade-in">
+            <div class="flex items-center space-x-2">
+                <span id="alert-icon" class="text-xl">✨</span>
+                <span id="alert-message" class="text-sm font-medium">알림 메시지입니다.</span>
+            </div>
+            <button onclick="closeAlert()" class="text-gray-400 hover:text-gray-600 font-bold px-2">×</button>
+        </div>
+
+        <!-- 메인 레이아웃: 좌측 설정, 우측 캘린더 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- 좌측 사이드바: 팀원 관리 및 순번 관리 (4칸) -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- 1. 팀원 관리 카드 -->
+                <section class="p-6 rounded-2xl custom-theme-card border shadow-sm">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold flex items-center gap-1.5">
+                            👤 팀원 관리 <span class="text-xs opacity-60 font-normal">(정원 10명 권장)</span>
+                        </h2>
+                        <span id="member-count" class="text-xs font-bold custom-theme-accent px-2 py-0.5 rounded-full">0명</span>
+                    </div>
+                    
+                    <!-- 팀원 신규 등록 -->
+                    <div class="flex gap-2 mb-4">
+                        <input type="text" id="new-member-name" placeholder="이름 입력 (예: 홍길동)" 
+                               class="flex-1 px-3 py-2 text-sm rounded-lg border custom-theme-border focus:outline-none focus:ring-2 focus:ring-pink-300 transition"
+                               onkeydown="if(event.key === 'Enter') addMember()">
+                        <button onclick="addMember()" class="px-4 py-2 text-sm font-bold text-white custom-theme-primary rounded-lg transition shrink-0">
+                            + 추가
+                        </button>
+                    </div>
+
+                    <!-- 팀원 리스트 리드아웃 (수정/삭제 액션 포함) -->
+                    <div id="member-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        <!-- 동적 로드 -->
+                    </div>
+                </section>
+
+                <!-- 2. 이중화 근무 순번 관리 카드 -->
+                <section class="p-6 rounded-2xl custom-theme-card border shadow-sm">
+                    <h2 class="text-lg font-bold mb-1 flex items-center gap-1.5">
+                        🔄 이중화 근무 순번 설정
+                    </h2>
+                    <p class="text-xs opacity-70 mb-4">순번 목록을 드래그하거나 버튼으로 이동하여 배정 순서를 변경하세요.</p>
+
+                    <!-- 탭 메뉴 (주중 수목 vs 주말) -->
+                    <div class="flex border-b custom-theme-border mb-4">
+                        <button id="tab-weekday" onclick="switchSequenceTab('weekday')" class="flex-1 py-2 text-sm font-bold border-b-2 border-pink-400 text-pink-500 transition">
+                            📅 수/목 야간 순번
+                        </button>
+                        <button id="tab-weekend" onclick="switchSequenceTab('weekend')" class="flex-1 py-2 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-600 transition">
+                            🏖️ 주말/공휴일 순번
+                        </button>
+                    </div>
+
+                    <!-- 주중 수목 순번 리스트 -->
+                    <div id="sequence-weekday-container" class="space-y-2">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-semibold opacity-60">수·목 야간 순번 (주중)</span>
+                            <button onclick="shuffleSequence('weekday')" class="text-xs px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 transition">🎲 무작위 셔플</button>
+                        </div>
+                        <ul id="sequence-weekday-list" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                            <!-- 동적 로딩 -->
+                        </ul>
+                    </div>
+
+                    <!-- 주말/공휴일 순번 리스트 (기본 숨김) -->
+                    <div id="sequence-weekend-container" class="space-y-2 hidden">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-semibold opacity-60">토·일 및 공휴일 순번 (주말)</span>
+                            <button onclick="shuffleSequence('weekend')" class="text-xs px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 transition">🎲 무작위 셔플</button>
+                        </div>
+                        <ul id="sequence-weekend-list" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                            <!-- 동적 로딩 -->
+                        </ul>
+                    </div>
+
+                    <!-- 순번 적용 알림 및 설명 -->
+                    <div class="mt-4 p-3 rounded-lg custom-theme-accent text-xs space-y-1 leading-relaxed">
+                        <div>💡 <strong>배정 규칙:</strong></div>
+                        <div class="opacity-80">• 수/목 야간: 주중 전용 순번에 따라 차례대로 순환 배정</div>
+                        <div class="opacity-80">• 토/일요일: 주말 전용 순번에 따라 차례대로 순환 배정</div>
+                        <div class="opacity-80">• <strong>법정 공휴일</strong>: 근무 대상에서 완전히 제외되며 자동 배정되지 않습니다.</div>
+                        <div class="opacity-80">• 월/화/금요일은 야간 근무가 없어 배정에서 제외됩니다.</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 우측 메인: 캘린더 영역 (8칸) -->
+            <div class="lg:col-span-8 space-y-6">
+                <!-- 캘린더 헤더 & 도구 -->
+                <div class="p-6 rounded-2xl custom-theme-card border shadow-sm">
+                    <div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
+                        
+                        <!-- 연월 선택 컨트롤 -->
+                        <div class="flex items-center space-x-3">
+                            <button onclick="changeMonth(-1)" class="p-2 rounded-lg border custom-theme-border hover:bg-gray-100 transition font-bold">&lt;</button>
+                            <h2 id="calendar-title" class="text-xl font-bold tracking-tight w-36 text-center">2026년 06월</h2>
+                            <button onclick="changeMonth(1)" class="p-2 rounded-lg border custom-theme-border hover:bg-gray-100 transition font-bold">&gt;</button>
+                            <button onclick="setToday()" class="px-3 py-1.5 text-xs font-bold rounded-lg border custom-theme-border hover:bg-gray-100 transition">이번달</button>
+                        </div>
+
+                        <!-- 필터 및 다운로드 -->
+                        <div class="flex flex-wrap gap-2 w-full md:w-auto justify-end">
+                            <!-- 근무 형태 필터 버튼 -->
+                            <div class="flex bg-gray-100 p-1 rounded-lg text-xs font-semibold">
+                                <button id="filter-all" onclick="setFilter('all')" class="px-3 py-1.5 rounded-md bg-white shadow-sm transition">전체</button>
+                                <button id="filter-weekday" onclick="setFilter('weekday')" class="px-3 py-1.5 rounded-md text-gray-500 hover:text-gray-800 transition">수·목</button>
+                                <button id="filter-weekend" onclick="setFilter('weekend')" class="px-3 py-1.5 rounded-md text-gray-500 hover:text-gray-800 transition">주말</button>
+                            </div>
+
+                            <!-- 엑셀 다운로드 -->
+                            <button onclick="exportToExcel()" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg shadow-sm transition flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                </svg>
+                                엑셀 저장
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 요일 헤더 그릿 -->
+                    <div class="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-bold opacity-60">
+                        <div class="text-red-500">일</div>
+                        <div>월</div>
+                        <div>화</div>
+                        <div class="text-indigo-600">수 (야간)</div>
+                        <div class="text-indigo-600">목 (야간)</div>
+                        <div>금</div>
+                        <div class="text-blue-500">토</div>
+                    </div>
+
+                    <!-- 캘린더 날짜 그리드 -->
+                    <div id="calendar-days" class="grid grid-cols-7 gap-2">
+                        <!-- 동적 생성 및 매칭 -->
+                    </div>
+                </div>
+
+                <!-- 근무 요약 리드아웃 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- 요약 1: 수목 근무 통계 -->
+                    <div class="p-5 rounded-2xl custom-theme-card border shadow-sm">
+                        <h3 class="text-sm font-bold mb-3 flex items-center gap-1.5">
+                            🌙 이달의 수·목 야간 근무 통계
+                        </h3>
+                        <div id="weekday-stats" class="text-xs space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                            <!-- 동적 통계 -->
+                        </div>
+                    </div>
+
+                    <!-- 요약 2: 주말 근무 통계 -->
+                    <div class="p-5 rounded-2xl custom-theme-card border shadow-sm">
+                        <h3 class="text-sm font-bold mb-3 flex items-center gap-1.5">
+                            🏕️ 이달의 주말 근무 통계
+                        </h3>
+                        <div id="weekend-stats" class="text-xs space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                            <!-- 동적 통계 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. 근무자 수동 조정 모달 (달력 셀 클릭 시 활성화) -->
+        <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100 fade-in text-gray-800">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-lg font-black text-gray-900" id="modal-date-text">2026-06-10 근무자 수동 조정</h3>
+                        <p class="text-xs text-gray-500 mt-1">해당 날짜의 근무 형태와 근무자를 개별 지정합니다.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- 근무 형태 선택 -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5">근무 타입 지정</label>
+                        <select id="modal-duty-type" onchange="onModalDutyTypeChange()" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-300">
+                            <option value="none">근무 없음 (공휴일 등)</option>
+                            <option value="weekday">수/목 야간 근무</option>
+                            <option value="weekend">주말 주간 근무</option>
+                        </select>
+                    </div>
+
+                    <!-- 근무자 지정 (팀원 목록) -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5">배정 근무자 선택</label>
+                        <select id="modal-member-select" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-300">
+                            <!-- 동적 주입 -->
+                        </select>
+                    </div>
+
+                    <div class="p-3 bg-amber-50 rounded-lg text-xs text-amber-800 leading-relaxed">
+                        ⚠️ <strong>주의:</strong> 개별 지정한 근무 날짜는 주황색 테두리로 표시되며, 순번 자동 계산에서 임시 고정 처리됩니다.
+                    </div>
+                </div>
+
+                <div class="flex space-x-2 mt-6">
+                    <button onclick="deleteManualDuty()" class="flex-1 py-2 text-sm font-semibold text-red-500 hover:bg-red-550 rounded-lg transition">
+                        지정 취소 (자동복구)
+                    </button>
+                    <button onclick="saveManualDuty()" class="flex-1 py-2 text-sm font-bold text-white bg-pink-400 hover:bg-pink-500 rounded-lg shadow-sm transition">
+                        수동 지정 적용
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 팀원 이름 수정(Rename) 모달 -->
+        <div id="member-edit-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-gray-100 fade-in text-gray-800">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-lg font-black text-gray-900">👤 팀원 이름 수정</h3>
+                        <p class="text-xs text-gray-500 mt-1">기존 근무 정보 및 배치 순번에 실시간 적용됩니다.</p>
+                    </div>
+                    <button onclick="closeMemberEditModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+                </div>
+
+                <div class="space-y-4">
+                    <input type="hidden" id="edit-member-index">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5">현재 이름</label>
+                        <input type="text" id="edit-member-old-name" disabled class="w-full px-3 py-2 text-sm rounded-lg border border-gray-100 bg-gray-50 text-gray-400 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-550 uppercase mb-1.5">변경할 이름</label>
+                        <input type="text" id="edit-member-new-name" placeholder="새로운 이름 입력" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pink-300">
+                    </div>
+                </div>
+
+                <div class="flex space-x-2 mt-6">
+                    <button onclick="closeMemberEditModal()" class="flex-1 py-2 text-sm font-semibold text-gray-500 hover:bg-gray-100 rounded-lg transition">
+                        취소
+                    </button>
+                    <button onclick="saveMemberEdit()" class="flex-1 py-2 text-sm font-bold text-white bg-pink-400 hover:bg-pink-500 rounded-lg shadow-sm transition">
+                        수정 완료
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 커스텀 삭제/동작 확인(Confirm) 모달 (안전한 iframe 내 동작 보장) -->
+        <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-gray-100 fade-in text-gray-800">
+                <div class="flex items-start space-x-3 mb-4">
+                    <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500 text-xl shrink-0">⚠️</div>
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900" id="confirm-title">작업 확인</h3>
+                        <p class="text-xs text-gray-500 mt-1" id="confirm-message">이 작업을 진행하시겠습니까?</p>
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-2 mt-4">
+                    <button onclick="closeConfirmModal(false)" class="px-4 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-100 rounded-lg transition">취소</button>
+                    <button id="confirm-action-btn" class="px-4 py-2 text-xs font-bold text-white bg-red-400 hover:bg-red-500 rounded-lg shadow-sm transition">확인</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 하단 카피라이트 및 푸터 데코 -->
+        <footer class="mt-12 text-center text-xs opacity-50 pb-8 flex flex-col items-center justify-center gap-2">
+            <p>© 2026 Season Team Duty Master. 이중화 순번 근무 관리 도구</p>
+            <div class="flex gap-4 items-center">
+                <span>🌸 봄꽃</span>
+                <span>🏖️ 파도</span>
+                <span>🍂 낙엽</span>
+                <span>☃️ 눈사람</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 스크립트 영역 -->
+    <script>
+        // 초기 기본 팀원 (10명 표준 샘플 데이터)
+        let members = [
+            "김민준", "이서연", "박지우", "최예은", "정우진", 
+            "한소희", "강동현", "윤지아", "임재현", "송다은"
+        ];
+
+        // 이중화 순번 배열
+        let sequenceWeekday = [...members];
+        let sequenceWeekend = [...members].reverse(); 
+
+        // 임의 수정 및 수동 매칭 데이터 저장소 (Key: YYYY-MM-DD, Value: { type: 'weekday'|'weekend'|'none', name: '이름' })
+        let manualDuties = {};
+
+        // 현재 달력 뷰 상태 정보
+        let currentYear = 2026;
+        let currentMonth = 5; // 0 ~ 11 (6월)
+        let activeTab = 'weekday'; 
+        let currentFilter = 'all'; 
+        let currentTheme = 'spring';
+
+        // 2026 공휴일 심플 리스트
+        const holidays2026 = {
+            "0-1": "신정",
+            "1-17": "설날 연휴",
+            "1-18": "설날",
+            "1-19": "설날 연휴",
+            "2-1": "삼일절",
+            "4-5": "어린이날",
+            "4-24": "부처님오신날",
+            "5-6": "현충일",
+            "7-15": "광복절",
+            "9-24": "추석 연휴",
+            "9-25": "추석",
+            "9-26": "추석 연휴",
+            "9-3": "개천절",
+            "9-9": "한글날",
+            "11-25": "기독탄신일"
+        };
+
+        // 시즌 테마 설정
+        const themeConfig = {
+            spring: { text: "따뜻한 봄", icon: "🌸", color: "spring" },
+            summer: { text: "시원한 여름", icon: "🏖️", color: "summer" },
+            autumn: { text: "풍성한 가을", icon: "🍂", color: "autumn" },
+            winter: { text: "포근한 겨울", icon: "☃️", color: "winter" }
+        };
+
+        // 커스텀 컨펌 모달 콜백 저장소
+        let confirmCallback = null;
+
+        // 앱 기동 시 실행
+        window.onload = function() {
+            const today = new Date();
+            currentYear = today.getFullYear();
+            currentMonth = today.getMonth();
+
+            loadFromLocalStorage(); 
+            syncSequencesWithMembers(); 
+            changeTheme(currentTheme);
+            renderAll();
+        };
+
+        // 알림 기능
+        function showAlert(msg, icon = "✨") {
+            const alertBox = document.getElementById('alert-box');
+            const alertMsg = document.getElementById('alert-message');
+            const alertIcon = document.getElementById('alert-icon');
+            
+            alertIcon.innerText = icon;
+            alertMsg.innerText = msg;
+            alertBox.classList.remove('hidden');
+
+            setTimeout(() => {
+                closeAlert();
+            }, 4000);
+        }
+
+        function closeAlert() {
+            document.getElementById('alert-box').classList.add('hidden');
+        }
+
+        // 테마 스위치
+        function changeTheme(themeName) {
+            currentTheme = themeName;
+            const config = themeConfig[themeName];
+            
+            document.body.className = `custom-theme-bg custom-theme-text min-h-screen p-3 md:p-6 transition-all duration-500 theme-${config.color}`;
+            document.getElementById('season-icon').innerText = config.icon;
+            document.getElementById('season-text').innerText = config.text;
+
+            saveToLocalStorage();
+        }
+
+        // 로컬스토리지 백업
+        function saveToLocalStorage() {
+            localStorage.setItem('duty_members', JSON.stringify(members));
+            localStorage.setItem('duty_seq_weekday', JSON.stringify(sequenceWeekday));
+            localStorage.setItem('duty_seq_weekend', JSON.stringify(sequenceWeekend));
+            localStorage.setItem('duty_manuals', JSON.stringify(manualDuties));
+            localStorage.setItem('duty_theme', currentTheme);
+        }
+
+        function loadFromLocalStorage() {
+            const storedMembers = localStorage.getItem('duty_members');
+            const storedSeqWeekday = localStorage.getItem('duty_seq_weekday');
+            const storedSeqWeekend = localStorage.getItem('duty_seq_weekend');
+            const storedManuals = localStorage.getItem('duty_manuals');
+            const storedTheme = localStorage.getItem('duty_theme');
+
+            if (storedMembers) members = JSON.parse(storedMembers);
+            if (storedSeqWeekday) sequenceWeekday = JSON.parse(storedSeqWeekday);
+            if (storedSeqWeekend) sequenceWeekend = JSON.parse(storedSeqWeekend);
+            if (storedManuals) manualDuties = JSON.parse(storedManuals);
+            if (storedTheme) currentTheme = storedTheme;
+        }
+
+        // 팀원 관리 로직 (CRUD)
+        function renderMembers() {
+            const listContainer = document.getElementById('member-list');
+            const countBadge = document.getElementById('member-count');
+            
+            listContainer.innerHTML = '';
+            countBadge.innerText = `${members.length}명`;
+
+            members.forEach((member, idx) => {
+                const item = document.createElement('div');
+                item.className = "flex items-center justify-between px-3 py-2 text-xs rounded-xl custom-theme-accent border custom-theme-border font-medium";
+                item.innerHTML = `
+                    <span class="truncate font-semibold text-gray-700">${escapeHtml(member)}</span>
+                    <div class="flex items-center space-x-1.5 shrink-0 ml-2">
+                        <button onclick="openMemberEditModal(${idx})" class="p-1 hover:bg-white/80 rounded text-gray-500 hover:text-indigo-600 transition" title="이름 수정">
+                            ✏️
+                        </button>
+                        <button onclick="removeMember(${idx})" class="p-1 hover:bg-white/80 rounded text-gray-500 hover:text-red-500 transition" title="삭제">
+                            🗑️
+                        </button>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function addMember() {
+            const input = document.getElementById('new-member-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            if (members.includes(name)) {
+                showAlert("이미 등록된 팀원 이름입니다.", "⚠️");
+                return;
+            }
+
+            members.push(name);
+            sequenceWeekday.push(name);
+            sequenceWeekend.push(name);
+            input.value = '';
+            
+            saveToLocalStorage();
+            renderAll();
+            showAlert(`새로운 팀원 '${name}'님이 추가되었습니다.`, "👤");
+        }
+
+        // 팀원 이름 변경 (Update) 모달 처리
+        function openMemberEditModal(index) {
+            const oldName = members[index];
+            document.getElementById('edit-member-index').value = index;
+            document.getElementById('edit-member-old-name').value = oldName;
+            document.getElementById('edit-member-new-name').value = oldName;
+            
+            document.getElementById('member-edit-modal').classList.remove('hidden');
+        }
+
+        function closeMemberEditModal() {
+            document.getElementById('member-edit-modal').classList.add('hidden');
+        }
+
+        function saveMemberEdit() {
+            const index = parseInt(document.getElementById('edit-member-index').value, 10);
+            const oldName = members[index];
+            const newName = document.getElementById('edit-member-new-name').value.trim();
+
+            if (!newName) {
+                showAlert("변경할 이름을 입력해 주세요.", "⚠️");
+                return;
+            }
+
+            if (newName !== oldName && members.includes(newName)) {
+                showAlert("이미 존재하는 다른 팀원의 이름입니다.", "⚠️");
+                return;
+            }
+
+            // 1. 멤버 마스터 배열 변경
+            members[index] = newName;
+
+            // 2. 이중화 순번 배열 동기화
+            const weekdayIdx = sequenceWeekday.indexOf(oldName);
+            if (weekdayIdx !== -1) sequenceWeekday[weekdayIdx] = newName;
+
+            const weekendIdx = sequenceWeekend.indexOf(oldName);
+            if (weekendIdx !== -1) sequenceWeekend[weekendIdx] = newName;
+
+            // 3. 수동 배정된 달력 데이터 일치화
+            Object.keys(manualDuties).forEach(date => {
+                if (manualDuties[date].name === oldName) {
+                    manualDuties[date].name = newName;
+                }
+            });
+
+            saveToLocalStorage();
+            closeMemberEditModal();
+            renderAll();
+            showAlert(`팀원 '${oldName}'님의 이름이 '${newName}'으로 수정되었습니다.`, "✏️");
+        }
+
+        // 팀원 삭제 (Delete) 처리 - 안전한 커스텀 컨펌 모달 활용
+        function removeMember(index) {
+            const name = members[index];
+            openConfirmModal(
+                "팀원 삭제 경고",
+                `팀원 '${name}'님을 삭제하시겠습니까?<br><strong class="text-red-500">주의:</strong> 해당 팀원의 순번 및 달력 수동 지정 내역도 모두 함께 삭제됩니다.`,
+                function() {
+                    members.splice(index, 1);
+                    
+                    // 순번 리스트에서도 제거
+                    sequenceWeekday = sequenceWeekday.filter(n => n !== name);
+                    sequenceWeekend = sequenceWeekend.filter(n => n !== name);
+                    
+                    // 수동 지정 목록 중 탈퇴한 사람 삭제
+                    Object.keys(manualDuties).forEach(date => {
+                        if (manualDuties[date].name === name) {
+                            delete manualDuties[date];
+                        }
+                    });
+
+                    saveToLocalStorage();
+                    renderAll();
+                    showAlert(`팀원 '${name}'님이 삭제되었습니다.`, "🗑️");
+                }
+            );
+        }
+
+        // ----------------- 커스텀 컨펌(Confirm) 모달 -----------------
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').innerText = title;
+            document.getElementById('confirm-message').innerHTML = message;
+            
+            const actionBtn = document.getElementById('confirm-action-btn');
+            actionBtn.onclick = function() {
+                onConfirm();
+                closeConfirmModal(true);
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal(success = false) {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // 동기화: 팀원 리스트와 순번 리스트 싱크 교정 (추가/삭제 대처)
+        function syncSequencesWithMembers() {
+            sequenceWeekday = sequenceWeekday.filter(n => members.includes(n));
+            sequenceWeekend = sequenceWeekend.filter(n => members.includes(n));
+
+            members.forEach(member => {
+                if (!sequenceWeekday.includes(member)) sequenceWeekday.push(member);
+                if (!sequenceWeekend.includes(member)) sequenceWeekend.push(member);
+            });
+        }
+
+        // 순번 탭 스위처
+        function switchSequenceTab(tab) {
+            activeTab = tab;
+            const tabWd = document.getElementById('tab-weekday');
+            const tabWe = document.getElementById('tab-weekend');
+            const containerWd = document.getElementById('sequence-weekday-container');
+            const containerWe = document.getElementById('sequence-weekend-container');
+
+            if (tab === 'weekday') {
+                tabWd.className = "flex-1 py-2 text-sm font-bold border-b-2 border-pink-400 text-pink-500 transition";
+                tabWe.className = "flex-1 py-2 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-600 transition";
+                containerWd.classList.remove('hidden');
+                containerWe.classList.add('hidden');
+            } else {
+                tabWe.className = "flex-1 py-2 text-sm font-bold border-b-2 border-pink-400 text-pink-500 transition";
+                tabWd.className = "flex-1 py-2 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-600 transition";
+                containerWe.classList.remove('hidden');
+                containerWd.classList.add('hidden');
+            }
+        }
+
+        // 순번 리스트 렌더링
+        function renderSequences() {
+            const listWd = document.getElementById('sequence-weekday-list');
+            const listWe = document.getElementById('sequence-weekend-list');
+
+            listWd.innerHTML = '';
+            listWe.innerHTML = '';
+
+            sequenceWeekday.forEach((name, idx) => {
+                listWd.appendChild(createSequenceItem(name, idx, 'weekday'));
+            });
+
+            sequenceWeekend.forEach((name, idx) => {
+                listWe.appendChild(createSequenceItem(name, idx, 'weekend'));
+            });
+        }
+
+        // 개별 순번 아이템 돔 생성
+        function createSequenceItem(name, index, type) {
+            const li = document.createElement('li');
+            li.className = "flex justify-between items-center bg-gray-50/70 p-2 rounded-lg text-xs border border-gray-100 hover:bg-gray-100 transition";
+            li.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <span class="font-bold opacity-40 text-[10px] bg-gray-200/60 w-5 h-5 flex items-center justify-center rounded-full">${index + 1}</span>
+                    <span class="font-medium text-gray-700">${escapeHtml(name)}</span>
+                </div>
+                <div class="flex items-center space-x-1">
+                    <button onclick="moveSequence('${type}', ${index}, -1)" class="p-1 text-gray-400 hover:text-gray-700 bg-white border rounded hover:shadow-xs text-[10px]">▲</button>
+                    <button onclick="moveSequence('${type}', ${index}, 1)" class="p-1 text-gray-400 hover:text-gray-700 bg-white border rounded hover:shadow-xs text-[10px]">▼</button>
+                </div>
+            `;
+            return li;
+        }
+
+        // 순번 이동 처리 함수
+        function moveSequence(type, index, direction) {
+            let targetList = type === 'weekday' ? sequenceWeekday : sequenceWeekend;
+            let targetIdx = index + direction;
+
+            if (targetIdx < 0 || targetIdx >= targetList.length) return;
+
+            let temp = targetList[index];
+            targetList[index] = targetList[targetIdx];
+            targetList[targetIdx] = temp;
+
+            saveToLocalStorage();
+            renderAll();
+        }
+
+        // 랜덤 셔플
+        function shuffleSequence(type) {
+            let targetList = type === 'weekday' ? sequenceWeekday : sequenceWeekend;
+            for (let i = targetList.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [targetList[i], targetList[j]] = [targetList[j], targetList[i]];
+            }
+            saveToLocalStorage();
+            renderAll();
+            showAlert(`${type === 'weekday' ? '수목 야간' : '주말/공휴일'} 순번이 무작위 셔플되었습니다.`, "🎲");
+        }
+
+
+        // ----------------- 핵심 비즈니스 로직: 근무 배정 자동 계산기 -----------------
+        function calculateMonthSchedule(year, month) {
+            const firstDay = new Date(year, month, 1);
+            const totalDays = new Date(year, month + 1, 0).getDate();
+
+            let seedWeekday = getAccumulatedWorkCount('weekday', year, month);
+            let seedWeekend = getAccumulatedWorkCount('weekend', year, month);
+
+            let schedule = [];
+
+            for (let day = 1; day <= totalDays; day++) {
+                const dateObj = new Date(year, month, day);
+                const dayOfWeek = dateObj.getDay(); 
+                const dateString = formatDateString(year, month, day);
+                
+                const isHoliday = !!holidays2026[`${month}-${day}`];
+                const holidayName = holidays2026[`${month}-${day}`] || '';
+                
+                let dutyType = 'none';
+                if (isHoliday) {
+                    dutyType = 'none'; 
+                } else if (dayOfWeek === 0 || dayOfWeek === 6) {
+                    dutyType = 'weekend';
+                } else if (dayOfWeek === 3 || dayOfWeek === 4) {
+                    dutyType = 'weekday';
+                }
+
+                let workerName = '';
+                let isManual = false;
+
+                if (manualDuties[dateString]) {
+                    const custom = manualDuties[dateString];
+                    dutyType = custom.type;
+                    workerName = custom.name;
+                    isManual = true;
+                    
+                    if (dutyType === 'weekday' && sequenceWeekday.length > 0) {
+                        seedWeekday++;
+                    } else if (dutyType === 'weekend' && sequenceWeekend.length > 0) {
+                        seedWeekend++;
+                    }
+                } else {
+                    if (dutyType === 'weekday' && sequenceWeekday.length > 0) {
+                        const index = seedWeekday % sequenceWeekday.length;
+                        workerName = sequenceWeekday[index];
+                        seedWeekday++;
+                    } else if (dutyType === 'weekend' && sequenceWeekend.length > 0) {
+                        const index = seedWeekend % sequenceWeekend.length;
+                        workerName = sequenceWeekend[index];
+                        seedWeekend++;
+                    }
+                }
+
+                schedule.push({
+                    day: day,
+                    dayOfWeek: dayOfWeek,
+                    dateString: dateString,
+                    dutyType: dutyType,
+                    workerName: workerName,
+                    isHoliday: isHoliday,
+                    holidayName: holidayName,
+                    isManual: isManual
+                });
+            }
+
+            return schedule;
+        }
+
+        function getAccumulatedWorkCount(type, targetYear, targetMonth) {
+            let count = 0;
+            const startDate = new Date(2026, 0, 1);
+            const endDate = new Date(targetYear, targetMonth, 1);
+
+            if (endDate <= startDate) return 0;
+
+            let tempDate = new Date(startDate);
+            while (tempDate < endDate) {
+                const d = tempDate.getDate();
+                const m = tempDate.getMonth();
+                const y = tempDate.getFullYear();
+                const dow = tempDate.getDay();
+                const dateStr = formatDateString(y, m, d);
+
+                const isHoliday = !!holidays2026[`${m}-${d}`];
+
+                if (manualDuties[dateStr]) {
+                    if (manualDuties[dateStr].type === type) count++;
+                } else {
+                    if (!isHoliday) {
+                        if (type === 'weekday' && (dow === 3 || dow === 4)) {
+                            count++;
+                        } else if (type === 'weekend' && (dow === 0 || dow === 6)) {
+                            count++;
+                        }
+                    }
+                }
+
+                tempDate.setDate(tempDate.getDate() + 1);
+            }
+
+            return count;
+        }
+
+        function formatDateString(y, m, d) {
+            const mm = String(m + 1).padStart(2, '0');
+            const dd = String(d).padStart(2, '0');
+            return `${y}-${mm}-${dd}`;
+        }
+
+        // ----------------- UI 렌더링 파트 -----------------
+        function renderAll() {
+            renderMembers();
+            renderSequences();
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const container = document.getElementById('calendar-days');
+            const title = document.getElementById('calendar-title');
+            
+            container.innerHTML = '';
+            title.innerText = `${currentYear}년 ${String(currentMonth + 1).padStart(2, '0')}월`;
+
+            const schedule = calculateMonthSchedule(currentYear, currentMonth);
+
+            const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay();
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = "min-h-[100px] bg-transparent";
+                container.appendChild(emptyCell);
+            }
+
+            schedule.forEach(item => {
+                const cell = document.createElement('div');
+                
+                let isFilteredOut = false;
+                if (currentFilter === 'weekday' && item.dutyType !== 'weekday') isFilteredOut = true;
+                if (currentFilter === 'weekend' && item.dutyType !== 'weekend') isFilteredOut = true;
+
+                let bgClass = "bg-white hover:bg-gray-50/80";
+                let borderClass = "border-gray-100";
+                
+                const today = new Date();
+                const isToday = today.getFullYear() === currentYear && today.getMonth() === currentMonth && today.getDate() === item.day;
+                if (isToday) {
+                    bgClass = "custom-theme-accent";
+                    borderClass = "border-pink-300 ring-2 ring-pink-100";
+                }
+
+                if (item.isHoliday && item.dutyType === 'none') {
+                    bgClass = "bg-red-50/30 hover:bg-red-50/50";
+                }
+
+                if (item.isManual && item.dutyType !== 'none') {
+                    borderClass = "border-amber-400 border-2 shadow-sm";
+                }
+
+                let badgeHtml = '';
+                if (item.dutyType === 'weekday') {
+                    badgeHtml = `<div class="mt-2 text-[11px] font-bold py-1 px-2 rounded-lg bg-indigo-50 text-indigo-700 text-center shadow-xs">🌙 야간: ${escapeHtml(item.workerName)}</div>`;
+                } else if (item.dutyType === 'weekend') {
+                    badgeHtml = `<div class="mt-2 text-[11px] font-bold py-1 px-2 rounded-lg bg-rose-50 text-rose-600 text-center shadow-xs">🏕️ 주말: ${escapeHtml(item.workerName)}</div>`;
+                } else if (item.isHoliday && item.dutyType === 'none') {
+                    badgeHtml = `<div class="mt-2 text-[10px] font-semibold py-0.5 px-2 rounded-md bg-red-100/50 text-red-600 text-center border border-red-200/40">💤 공휴일 휴무</div>`;
+                }
+
+                let dayLabelColor = "text-gray-700";
+                if (item.dayOfWeek === 0 || item.isHoliday) {
+                    dayLabelColor = "text-red-500 font-bold";
+                } else if (item.dayOfWeek === 6) {
+                    dayLabelColor = "text-blue-500 font-bold";
+                }
+
+                if ((item.dayOfWeek === 3 || item.dayOfWeek === 4) && !item.isHoliday) {
+                    dayLabelColor = "text-indigo-600 font-bold";
+                }
+
+                const filterOpacity = isFilteredOut ? 'opacity-25' : 'opacity-100';
+
+                cell.className = `min-h-[105px] p-2.5 rounded-xl border flex flex-col justify-between transition-all cursor-pointer ${bgClass} ${borderClass} ${filterOpacity}`;
+                cell.setAttribute('onclick', `openModal('${item.dateString}', '${item.dutyType}', '${item.workerName}')`);
+
+                cell.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <span class="text-sm ${dayLabelColor}">${item.day}</span>
+                        ${item.isHoliday ? `<span class="text-[9px] px-1 bg-red-100 text-red-600 rounded font-medium truncate max-w-[60px]">${item.holidayName}</span>` : ''}
+                    </div>
+                    <div class="mt-auto">
+                        ${badgeHtml}
+                        ${item.isManual && item.dutyType !== 'none' ? `<div class="text-[9px] text-amber-600 font-bold text-right mt-1">📌 수동배정</div>` : ''}
+                    </div>
+                `;
+
+                container.appendChild(cell);
+            });
+
+            renderStats(schedule);
+        }
+
+        function renderStats(schedule) {
+            const weekdayStatsDiv = document.getElementById('weekday-stats');
+            const weekendStatsDiv = document.getElementById('weekend-stats');
+
+            weekdayStatsDiv.innerHTML = '';
+            weekendStatsDiv.innerHTML = '';
+
+            let weekdayCounts = {};
+            let weekendCounts = {};
+
+            members.forEach(m => {
+                weekdayCounts[m] = 0;
+                weekendCounts[m] = 0;
+            });
+
+            schedule.forEach(item => {
+                if (item.workerName && members.includes(item.workerName)) {
+                    if (item.dutyType === 'weekday') {
+                        weekdayCounts[item.workerName]++;
+                    } else if (item.dutyType === 'weekend') {
+                        weekendCounts[item.workerName]++;
+                    }
+                }
+            });
+
+            const generateStatHtml = (countsMap, barColor) => {
+                const sorted = Object.entries(countsMap).sort((a, b) => b[1] - a[1]);
+                let html = '';
+                const max = Math.max(...sorted.map(x => x[1]), 1);
+
+                sorted.forEach(([name, val]) => {
+                    const widthPercent = (val / max) * 100;
+                    html += `
+                        <div class="flex items-center space-x-2">
+                            <span class="w-12 font-medium truncate">${name}</span>
+                            <div class="flex-1 bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                                <div class="h-full ${barColor} rounded-full" style="width: ${widthPercent}%"></div>
+                            </div>
+                            <span class="w-6 text-right font-semibold">${val}회</span>
+                        </div>
+                    `;
+                });
+                return html;
+            };
+
+            weekdayStatsDiv.innerHTML = generateStatHtml(weekdayCounts, 'bg-indigo-400');
+            weekendStatsDiv.innerHTML = generateStatHtml(weekendCounts, 'bg-rose-400');
+        }
+
+        function changeMonth(dir) {
+            currentMonth += dir;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            } else if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar();
+        }
+
+        function setToday() {
+            const today = new Date();
+            currentYear = today.getFullYear();
+            currentMonth = today.getMonth();
+            renderCalendar();
+        }
+
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            
+            const buttons = ['all', 'weekday', 'weekend'];
+            buttons.forEach(b => {
+                const btn = document.getElementById(`filter-${b}`);
+                if (b === filterType) {
+                    btn.className = "px-3 py-1.5 rounded-md bg-white shadow-sm transition";
+                } else {
+                    btn.className = "px-3 py-1.5 rounded-md text-gray-500 hover:text-gray-800 transition";
+                }
+            });
+
+            renderCalendar();
+        }
+
+
+        // ----------------- 수동 예약 조정 모달 및 로직 -----------------
+        let selectedDate = '';
+
+        function openModal(dateStr, dutyType, currentWorker) {
+            selectedDate = dateStr;
+            document.getElementById('modal-date-text').innerText = `${dateStr} 근무자 수동 조정`;
+            
+            const selectType = document.getElementById('modal-duty-type');
+            selectType.value = dutyType;
+
+            const selectMember = document.getElementById('modal-member-select');
+            selectMember.innerHTML = '';
+            
+            members.forEach(member => {
+                const opt = document.createElement('option');
+                opt.value = member;
+                opt.innerText = member;
+                if (member === currentWorker) opt.selected = true;
+                selectMember.appendChild(opt);
+            });
+
+            onModalDutyTypeChange(); 
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function onModalDutyTypeChange() {
+            const selectType = document.getElementById('modal-duty-type');
+            const selectMember = document.getElementById('modal-member-select');
+            
+            if (selectType.value === 'none') {
+                selectMember.disabled = true;
+                selectMember.classList.add('opacity-50');
+            } else {
+                selectMember.disabled = false;
+                selectMember.classList.remove('opacity-50');
+            }
+        }
+
+        function saveManualDuty() {
+            const type = document.getElementById('modal-duty-type').value;
+            const name = document.getElementById('modal-member-select').value;
+
+            if (type === 'none') {
+                delete manualDuties[selectedDate];
+            } else {
+                manualDuties[selectedDate] = {
+                    type: type,
+                    name: name
+                };
+            }
+
+            saveToLocalStorage();
+            renderAll();
+            closeModal();
+            showAlert(`${selectedDate}의 근무자가 ${type === 'none' ? '근무 없음' : name + '님'}으로 수동 고정되었습니다.`, "📌");
+        }
+
+        function deleteManualDuty() {
+            if (manualDuties[selectedDate]) {
+                delete manualDuties[selectedDate];
+                saveToLocalStorage();
+                renderAll();
+                closeModal();
+                showAlert(`${selectedDate} 일정이 자동 시퀀스 계산 순서로 복구되었습니다.`, "🔄");
+            } else {
+                closeModal();
+            }
+        }
+
+
+        // ----------------- 엑셀 내보내기 (SheetJS 활용) -----------------
+        function exportToExcel() {
+            const schedule = calculateMonthSchedule(currentYear, currentMonth);
+
+            let excelRows = [];
+            excelRows.push(["날짜", "요일", "근무 형태", "지정 근무자", "유형", "비고 (공휴일 등)"]);
+
+            const dayOfWeekNames = ["일", "월", "화", "수", "목", "금", "토"];
+
+            schedule.forEach(item => {
+                const rowDate = item.dateString;
+                const rowDayOfWeek = dayOfWeekNames[item.dayOfWeek];
+                
+                let dutyTypeLabel = "근무 없음";
+                if (item.dutyType === 'weekday') dutyTypeLabel = "수/목 야간 근무";
+                if (item.dutyType === 'weekend') dutyTypeLabel = "주말/공휴일 근무";
+                if (item.isHoliday && item.dutyType === 'none') dutyTypeLabel = "법정공휴일 (휴무)";
+
+                const worker = item.workerName || "-";
+                const allocationType = item.isManual ? "수동지정고정" : (item.isHoliday ? "공휴일휴무" : "자동순환배정");
+                const note = item.isHoliday ? item.holidayName : "";
+
+                excelRows.push([rowDate, rowDayOfWeek, dutyTypeLabel, worker, allocationType, note]);
+            });
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(excelRows);
+
+            const wscols = [
+                {wch: 15}, 
+                {wch: 8},  
+                {wch: 20}, 
+                {wch: 15}, 
+                {wch: 15}, 
+                {wch: 20}  
+            ];
+            ws['!cols'] = wscols;
+
+            XLSX.utils.book_append_sheet(wb, ws, `${currentMonth+1}월 근무표`);
+
+            const fileName = `팀근무표_${currentYear}년_${String(currentMonth + 1).padStart(2, '0')}월.xlsx`;
+            XLSX.writeFile(wb, fileName);
+
+            showAlert(`${fileName} 파일이 성공적으로 다운로드되었습니다.`, "📥");
+        }
+
+        // HTML 이스케이프 헬퍼
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
